@@ -1,17 +1,15 @@
 <?php
-
-include_once 'config.php';
+require_once __DIR__ . '/config.php';
+requireLogin();
 
 // Get user orders
 $stmt = $pdo->prepare("SELECT o.*, COUNT(oi.id) as item_count FROM orders o LEFT JOIN order_items oi ON o.id = oi.order_id WHERE o.user_id = ? GROUP BY o.id ORDER BY o.order_date DESC");
-//$user_id = $_SESSION['user_id'] ?? null; 
 $stmt->execute([$_SESSION['user_id']]);
 $orders = $stmt->fetchAll();
 
 // Get cart count
 $stmt = $pdo->prepare("SELECT SUM(quantity) as total FROM cart WHERE user_id = ?");
-//$user_id = $_SESSION['user_id'] ?? null;
- $stmt->execute([$_SESSION['user_id']]);
+$stmt->execute([$_SESSION['user_id']]);
 $cart_count = $stmt->fetchColumn() ?: 0;
 ?>
 <!DOCTYPE html>
@@ -362,13 +360,13 @@ $cart_count = $stmt->fetchColumn() ?: 0;
                     <tbody>
                         <?php foreach ($orders as $order): ?>
                         <tr>
-                            <td>#<?php echo $order['id']; ?></td>
-                            <td><?php echo date('M d, Y', strtotime($order['order_date'])); ?></td>
-                            <td><?php echo $order['item_count']; ?> items</td>
-                            <td>$<?php echo number_format($order['total_amount'], 2); ?></td>
+                            <td>#<?php echo (int)$order['id']; ?></td>
+                            <td><?php echo formatDate($order['order_date']); ?></td>
+                            <td><?php echo (int)$order['item_count']; ?> items</td>
+                            <td>$<?php echo number_format((float)$order['total_amount'], 2); ?></td>
                             <td>
-                                <span class="status <?php echo $order['status']; ?>">
-                                    <?php echo ucfirst($order['status']); ?>
+                                <span class="status <?php echo e(strtolower((string)$order['status'])); ?>">
+                                    <?php echo e(ucfirst((string)$order['status'])); ?>
                                 </span>
                             </td>
                         </tr>

@@ -1,19 +1,22 @@
 <?php
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
 
-if ($_POST) {
-    $name = sanitize($_POST['name']);
-    $email = sanitize($_POST['email']);
-    $phone = isset($_POST['phone']) ? sanitize($_POST['phone']) : '';
-    $message = isset($_POST['message']) ? sanitize($_POST['message']) : '';
-    $booking_date = $_POST['booking_date'];
-    
-    $stmt = $pdo->prepare("INSERT INTO bookings (name, email, phone, message, booking_date) VALUES (?, ?, ?, ?, ?)");
-    
-    if ($stmt->execute([$name, $email, $phone, $message, $booking_date])) {
-        $success = true;
-    } else {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $name = trim((string)($_POST['name'] ?? ''));
+    $email = trim((string)($_POST['email'] ?? ''));
+    $phone = trim((string)($_POST['phone'] ?? ''));
+    $message = trim((string)($_POST['message'] ?? ''));
+    $booking_date = trim((string)($_POST['booking_date'] ?? ''));
+
+    if ($name === '' || !validateEmail($email) || $booking_date === '') {
         $error = true;
+    } else {
+        $stmt = $pdo->prepare("INSERT INTO bookings (name, email, phone, message, booking_date) VALUES (?, ?, ?, ?, ?)");
+        if ($stmt->execute([$name, $email, $phone, $message, $booking_date])) {
+            $success = true;
+        } else {
+            $error = true;
+        }
     }
 }
 ?>

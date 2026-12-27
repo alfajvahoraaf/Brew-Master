@@ -1,30 +1,45 @@
 <?php
-require_once 'config.php';
+require_once __DIR__ . '/config.php';
+
+if (isLoggedIn()) {
+    redirect('dashboard.php');
+}
 
 $error = '';
 $success = '';
 
-if ($_POST) {
-    $username = sanitize($_POST['username']);
-    $email = sanitize($_POST['email']);
-    $password = $_POST['password'];
-    $confirm_password = $_POST['confirm_password'];
-    
-    if ($password !== $confirm_password) {
-        $error = 'Passwords do not match';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username = trim((string)($_POST['username'] ?? ''));
+    $email = trim((string)($_POST['email'] ?? ''));
+    $first_name = trim((string)($_POST['first_name'] ?? ''));
+    $last_name = trim((string)($_POST['last_name'] ?? ''));
+    $phone = trim((string)($_POST['phone'] ?? ''));
+    $address = trim((string)($_POST['address'] ?? ''));
+    $city = trim((string)($_POST['city'] ?? ''));
+    $password = (string)($_POST['password'] ?? '');
+    $confirm_password = (string)($_POST['confirm_password'] ?? '');
+
+    if ($username === '' || $email === '' || $first_name === '' || $last_name === '') {
+        $error = 'First name, last name, username, and email are required.';
+    } elseif (!validateEmail($email)) {
+        $error = 'Please enter a valid email address.';
+    } elseif (strlen($password) < 6) {
+        $error = 'Password must be at least 6 characters long.';
+    } elseif ($password !== $confirm_password) {
+        $error = 'Passwords do not match.';
     } else {
         // Check if username or email already exists
         $stmt = $pdo->prepare("SELECT id FROM users WHERE username = ? OR email = ?");
         $stmt->execute([$username, $email]);
-        
+
         if ($stmt->fetch()) {
-            $error = 'Username or email already exists';
+            $error = 'Username or email already exists.';
         } else {
             $hashed_password = password_hash($password, PASSWORD_DEFAULT);
-            
-            $stmt = $pdo->prepare("INSERT INTO users (username, email, password) VALUES (?, ?, ?)");
-            if ($stmt->execute([$username, $email, $hashed_password])) {
-                $success = 'Registration successful! You can now login.';
+
+            $stmt = $pdo->prepare("INSERT INTO users (username, email, first_name, last_name, phone, address, city, password) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+            if ($stmt->execute([$username, $email, $first_name, $last_name, $phone, $address, $city, $hashed_password])) {
+                $success = 'Registration successful! You can now log in.';
             } else {
                 $error = 'Registration failed. Please try again.';
             }
@@ -187,14 +202,24 @@ if ($_POST) {
         </div>
 
         <?php if ($error): ?>
-            <div class="error"><?php echo $error; ?></div>
+            <div class="error"><?php echo e($error); ?></div>
         <?php endif; ?>
 
         <?php if ($success): ?>
-            <div class="success"><?php echo $success; ?></div>
+            <div class="success"><?php echo e($success); ?></div>
         <?php endif; ?>
 
         <form method="POST">
+            <div class="form-group">
+                <label for="first_name">First Name</label>
+                <input type="text" id="first_name" name="first_name" required>
+            </div>
+
+            <div class="form-group">
+                <label for="last_name">Last Name</label>
+                <input type="text" id="last_name" name="last_name" required>
+            </div>
+
             <div class="form-group">
                 <label for="username">Username</label>
                 <input type="text" id="username" name="username" required>
@@ -203,6 +228,21 @@ if ($_POST) {
             <div class="form-group">
                 <label for="email">Email</label>
                 <input type="email" id="email" name="email" required>
+            </div>
+
+            <div class="form-group">
+                <label for="phone">Phone (Optional)</label>
+                <input type="tel" id="phone" name="phone">
+            </div>
+
+            <div class="form-group">
+                <label for="address">Address (Optional)</label>
+                <input type="text" id="address" name="address">
+            </div>
+
+            <div class="form-group">
+                <label for="city">City (Optional)</label>
+                <input type="text" id="city" name="city">
             </div>
 
             <div class="form-group">
@@ -215,7 +255,7 @@ if ($_POST) {
                 <input type="password" id="confirm_password" name="confirm_password" required>
             </div>
 
-            <button type="submit" class="btn"></a>Register</button>
+            <button type="submit" class="btn">Register</button>
         </form>
 
         <div class="links">

@@ -1,9 +1,60 @@
+<?php
+require_once 'config.php';
+
+$success = '';
+$error = '';
+
+// Handle Contact Form Submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['contact_submit'])) {
+    $name = trim((string)($_POST['contact_name'] ?? ''));
+    $email = trim((string)($_POST['contact_email'] ?? ''));
+    $subject = trim((string)($_POST['contact_subject'] ?? ''));
+    $message = trim((string)($_POST['contact_message'] ?? ''));
+
+    if ($name === '' || $email === '' || $subject === '' || $message === '') {
+        $error = 'All fields are required for contact form.';
+    } elseif (!validateEmail($email)) {
+        $error = 'Please enter a valid email address.';
+    } else {
+        $stmt = $pdo->prepare("INSERT INTO contact_messages (name, email, subject, message) VALUES (?, ?, ?, ?)");
+        if ($stmt->execute([$name, $email, $subject, $message])) {
+            $success = 'Thank you for contacting us! We will get back to you soon.';
+        } else {
+            $error = 'Failed to send message. Please try again.';
+        }
+    }
+}
+
+// Handle Feedback Form Submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['feedback_submit'])) {
+    $customer_name = trim((string)($_POST['feedback_name'] ?? ''));
+    $customer_email = trim((string)($_POST['feedback_email'] ?? ''));
+    $rating = (int)($_POST['rating'] ?? 0);
+    $feedback_message = trim((string)($_POST['feedback_message'] ?? ''));
+    $service_type = trim((string)($_POST['service_type'] ?? 'Overall Experience'));
+
+    if ($customer_name === '' || $customer_email === '' || $feedback_message === '' || $rating < 1 || $rating > 5) {
+        $error = 'All fields are required for feedback form and rating must be between 1-5.';
+    } elseif (!validateEmail($customer_email)) {
+        $error = 'Please enter a valid email address.';
+    } else {
+        $stmt = $pdo->prepare("INSERT INTO feedback (customer_name, customer_email, rating, message, service_type) VALUES (?, ?, ?, ?, ?)");
+        if ($stmt->execute([$customer_name, $customer_email, $rating, $feedback_message, $service_type])) {
+            $success = 'Thank you for your feedback! Your opinion helps us improve our service.';
+        } else {
+            $error = 'Failed to submit feedback. Please try again.';
+        }
+    }
+}
+?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>404 - Page Not Found</title>
+    <title>About Us - BrewMaster Coffee</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         * {
             margin: 0;
@@ -12,420 +63,504 @@
         }
 
         body {
-            font-family: 'Arial', sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            height: 100vh;
-            overflow: hidden;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-
-        .stars {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-        }
-
-        .star {
-            position: absolute;
-            width: 2px;
-            height: 2px;
-            background: white;
-            border-radius: 50%;
-            animation: twinkle 2s infinite ease-in-out alternate;
-        }
-
-        @keyframes twinkle {
-            0% { opacity: 0.3; transform: scale(1); }
-            100% { opacity: 1; transform: scale(1.2); }
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f8f9fa;
+            padding-top: 80px;
+            line-height: 1.6;
         }
 
         .container {
-            text-align: center;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .hero-section {
+            background: linear-gradient(135deg, #6B4423, #8B4513);
             color: white;
-            z-index: 10;
-            position: relative;
+            padding: 4rem 2rem;
+            border-radius: 15px;
+            margin-bottom: 3rem;
+            text-align: center;
         }
 
-        .eye-container {
-            display: flex;
-            justify-content: center;
-            margin-bottom: 2rem;
-            gap: 2rem;
-        }
-
-        .eye {
-            width: 120px;
-            height: 120px;
-            background: white;
-            border-radius: 50%;
-            position: relative;
-            box-shadow: 0 0 30px rgba(255, 255, 255, 0.3);
-            border: 3px solid rgba(255, 255, 255, 0.8);
-        }
-
-        .pupil {
-            width: 40px;
-            height: 40px;
-            background: #333;
-            border-radius: 50%;
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            transition: all 0.1s ease-out;
-            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
-        }
-
-        .pupil::before {
-            content: '';
-            position: absolute;
-            width: 12px;
-            height: 12px;
-            background: white;
-            border-radius: 50%;
-            top: 6px;
-            left: 8px;
-            opacity: 0.8;
-        }
-
-        .error-code {
-            font-size: 8rem;
-            font-weight: bold;
-            margin-bottom: 1rem;
-            background: linear-gradient(45deg, #ff6b6b, #ffd93d, #6bcf7f, #4d9de0);
-            background-size: 400% 400%;
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            animation: gradient 3s ease infinite, bounce 2s infinite;
-            text-shadow: 0 0 30px rgba(255, 255, 255, 0.3);
-        }
-
-        @keyframes gradient {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
-        }
-
-        @keyframes bounce {
-            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
-            40% { transform: translateY(-20px); }
-            60% { transform: translateY(-10px); }
-        }
-
-        .title {
+        .hero-section h1 {
             font-size: 3rem;
             margin-bottom: 1rem;
-            animation: slideInFromTop 1s ease-out;
         }
 
-        .subtitle {
+        .hero-section p {
             font-size: 1.2rem;
-            margin-bottom: 2rem;
-            opacity: 0.8;
-            animation: slideInFromBottom 1s ease-out 0.3s both;
+            opacity: 0.9;
+            max-width: 600px;
+            margin: 0 auto;
         }
 
-        @keyframes slideInFromTop {
-            0% { opacity: 0; transform: translateY(-50px); }
-            100% { opacity: 1; transform: translateY(0); }
+        .about-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 3rem;
+            margin-bottom: 4rem;
         }
 
-        @keyframes slideInFromBottom {
-            0% { opacity: 0; transform: translateY(50px); }
-            100% { opacity: 0.8; transform: translateY(0); }
+        .about-text {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
         }
 
-        .buttons {
-            display: flex;
-            gap: 1rem;
-            justify-content: center;
-            flex-wrap: wrap;
-            animation: fadeIn 1s ease-out 0.6s both;
+        .about-text h2 {
+            color: #6B4423;
+            margin-bottom: 1rem;
+            font-size: 2rem;
+        }
+
+        .about-text p {
+            color: #666;
+            margin-bottom: 1rem;
+        }
+
+        .stats-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 2rem;
+            margin-bottom: 4rem;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            transition: transform 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-card i {
+            font-size: 3rem;
+            color: #D2691E;
+            margin-bottom: 1rem;
+        }
+
+        .stat-card h3 {
+            font-size: 2rem;
+            color: #6B4423;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-card p {
+            color: #666;
+        }
+
+        .forms-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 3rem;
+            margin-bottom: 3rem;
+        }
+
+        .form-container {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .form-container h3 {
+            color: #6B4423;
+            margin-bottom: 1.5rem;
+            font-size: 1.5rem;
+            text-align: center;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #6B4423;
+            font-weight: bold;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #D2691E;
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 100px;
         }
 
         .btn {
-            padding: 12px 30px;
-            border: none;
-            border-radius: 50px;
-            font-size: 1rem;
-            cursor: pointer;
-            transition: all 0.3s ease;
+            display: block;
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(45deg, #D2691E, #FF8C00);
+            color: white;
             text-decoration: none;
-            display: inline-block;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .btn-primary {
-            background: linear-gradient(45deg, #ff6b6b, #ffd93d);
-            color: white;
-            box-shadow: 0 4px 15px rgba(255, 107, 107, 0.3);
-        }
-
-        .btn-secondary {
-            background: rgba(255, 255, 255, 0.1);
-            color: white;
-            border: 2px solid rgba(255, 255, 255, 0.3);
-            backdrop-filter: blur(10px);
+            border-radius: 10px;
+            font-weight: bold;
+            text-align: center;
+            transition: all 0.3s;
+            border: none;
+            cursor: pointer;
+            font-size: 1.1rem;
         }
 
         .btn:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(210, 105, 30, 0.3);
         }
 
-        .btn-primary:hover {
-            box-shadow: 0 8px 25px rgba(255, 107, 107, 0.5);
+        .rating-group {
+            display: flex;
+            gap: 0.5rem;
+            justify-content: center;
+            margin-bottom: 1rem;
         }
 
-        @keyframes fadeIn {
-            0% { opacity: 0; transform: scale(0.9); }
-            100% { opacity: 1; transform: scale(1); }
+        .rating-star {
+            font-size: 2rem;
+            color: #ddd;
+            cursor: pointer;
+            transition: color 0.3s;
         }
 
-        .floating-elements {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none;
-            z-index: 1;
+        .rating-star:hover,
+        .rating-star.active {
+            color: #FFD700;
         }
 
-        .floating-shape {
-            position: absolute;
-            opacity: 0.1;
-            animation: float 6s ease-in-out infinite;
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+            border-left: 4px solid #28a745;
+            text-align: center;
         }
 
-        .shape1 {
-            width: 60px;
-            height: 60px;
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 2rem;
+            border-left: 4px solid #dc3545;
+            text-align: center;
+        }
+
+        .team-section {
             background: white;
+            padding: 3rem 2rem;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            margin-bottom: 3rem;
+            text-align: center;
+        }
+
+        .team-section h2 {
+            color: #6B4423;
+            margin-bottom: 2rem;
+            font-size: 2.5rem;
+        }
+
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+
+        .team-member {
+            text-align: center;
+        }
+
+        .team-member img {
+            width: 150px;
+            height: 150px;
             border-radius: 50%;
-            top: 20%;
-            left: 10%;
-            animation-delay: 0s;
+            margin-bottom: 1rem;
+            border: 4px solid #D2691E;
         }
 
-        .shape2 {
-            width: 40px;
-            height: 40px;
-            background: white;
-            top: 60%;
-            right: 15%;
-            animation-delay: 2s;
-            clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+        .team-member h4 {
+            color: #6B4423;
+            margin-bottom: 0.5rem;
         }
 
-        .shape3 {
-            width: 80px;
-            height: 80px;
-            background: white;
-            top: 80%;
-            left: 80%;
-            animation-delay: 4s;
-            clip-path: polygon(25% 0%, 100% 0%, 75% 100%, 0% 100%);
-        }
-
-        @keyframes float {
-            0%, 100% { transform: translateY(0px) rotate(0deg); }
-            33% { transform: translateY(-20px) rotate(120deg); }
-            66% { transform: translateY(10px) rotate(240deg); }
+        .team-member p {
+            color: #666;
         }
 
         @media (max-width: 768px) {
-            .error-code {
-                font-size: 6rem;
+            .about-content,
+            .forms-section {
+                grid-template-columns: 1fr;
             }
-            .title {
+
+            .hero-section h1 {
                 font-size: 2rem;
             }
-            .subtitle {
-                font-size: 1rem;
-                padding: 0 1rem;
-            }
-            .buttons {
-                flex-direction: column;
-                align-items: center;
-            }
-            .eye-container {
-                gap: 1rem;
-            }
-            .eye {
-                width: 80px;
-                height: 80px;
-            }
-            .pupil {
-                width: 28px;
-                height: 28px;
+
+            .stats-section {
+                grid-template-columns: repeat(2, 1fr);
             }
         }
     </style>
 </head>
 <body>
-    <div class="stars" id="stars"></div>
-    
-    <div class="floating-elements">
-        <div class="floating-shape shape1"></div>
-        <div class="floating-shape shape2"></div>
-        <div class="floating-shape shape3"></div>
-    </div>
+    <?php include_once("navigation.php"); ?>
 
     <div class="container">
-        <div class="eye-container">
-            <div class="eye" id="leftEye">
-                <div class="pupil" id="leftPupil"></div>
+        <!-- Hero Section -->
+        <div class="hero-section">
+            <h1><i class="fas fa-coffee"></i> About BrewMaster Coffee</h1>
+            <p>Crafting exceptional coffee experiences since 2020. We're passionate about bringing you the finest coffee from around the world, roasted to perfection and served with love.</p>
+        </div>
+
+        <?php if ($success): ?>
+            <div class="success">
+                <i class="fas fa-check-circle"></i> <?php echo $success; ?>
             </div>
-            <div class="eye" id="rightEye">
-                <div class="pupil" id="rightPupil"></div>
+        <?php endif; ?>
+
+        <?php if ($error): ?>
+            <div class="error">
+                <i class="fas fa-exclamation-circle"></i> <?php echo $error; ?>
+            </div>
+        <?php endif; ?>
+
+        <!-- About Content -->
+        <div class="about-content">
+            <div class="about-text">
+                <h2>Our Story</h2>
+                <p>Founded in 2020 by coffee enthusiasts, BrewMaster Coffee began as a small roastery with a big dream: to share the world's finest coffee with fellow coffee lovers.</p>
+                <p>We source our beans directly from farmers, ensuring fair trade practices and the highest quality. Each batch is carefully roasted in small quantities to preserve the unique flavors and aromas that make each origin special.</p>
+                <p>Today, we're proud to serve thousands of customers who share our passion for exceptional coffee. From our signature blends to rare single-origin varieties, every cup tells a story of craftsmanship and dedication.</p>
+            </div>
+
+            <div class="about-text">
+                <h2>Our Mission</h2>
+                <p>At BrewMaster Coffee, we believe that great coffee brings people together. Our mission is to:</p>
+                <ul style="margin-left: 2rem; color: #666;">
+                    <li>Source the finest coffee beans from sustainable farms</li>
+                    <li>Roast each batch to perfection using traditional methods</li>
+                    <li>Provide exceptional customer service and coffee education</li>
+                    <li>Support coffee farming communities worldwide</li>
+                    <li>Create a welcoming space for coffee lovers to connect</li>
+                </ul>
+                <p style="margin-top: 1rem;">Whether you're a coffee connoisseur or just beginning your coffee journey, we're here to help you discover your perfect cup.</p>
             </div>
         </div>
-        
-        <div class="error-code">404</div>
-        <h1 class="title">I'm Watching You</h1>
-        <p class="subtitle">The page you're looking for has vanished, but don't worry - I'm keeping an eye on things. Let me help you find your way back.</p>
-        
-        <div class="buttons">
-            <a href="/" class="btn btn-primary" onclick="handleHomeClick(event)">Take Me Home</a>
-            <a href="javascript:history.back()" class="btn btn-secondary">Go Back</a>
+
+        <!-- Statistics -->
+        <div class="stats-section">
+            <div class="stat-card">
+                <i class="fas fa-coffee"></i>
+                <h3>50+</h3>
+                <p>Coffee Varieties</p>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-users"></i>
+                <h3>10,000+</h3>
+                <p>Happy Customers</p>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-globe"></i>
+                <h3>15+</h3>
+                <p>Countries Sourced</p>
+            </div>
+            <div class="stat-card">
+                <i class="fas fa-award"></i>
+                <h3>5+</h3>
+                <p>Awards Won</p>
+            </div>
+        </div>
+
+        <!-- Team Section -->
+        <div class="team-section">
+            <h2>Meet Our Team</h2>
+            <p>Our passionate team of coffee experts is dedicated to bringing you the best coffee experience.</p>
+            
+            <div class="team-grid">
+                <div class="team-member">
+                    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Crect width='150' height='150' fill='%236B4423'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Segoe UI, sans-serif' font-size='48' font-weight='bold'%3EAV%3C/text%3E%3C/svg%3E" alt="Alfaj Vahora">
+                    <h4>Alfaj Vahora</h4>
+                    <p>Founder &amp; Head Roaster</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contact and Feedback Forms -->
+        <div class="forms-section">
+            <!-- Contact Form -->
+            <div class="form-container">
+                <h3><i class="fas fa-envelope"></i> Contact Us</h3>
+                <form method="POST">
+                    <div class="form-group">
+                        <label for="contact_name">Full Name *</label>
+                        <input type="text" id="contact_name" name="contact_name" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="contact_email">Email Address *</label>
+                        <input type="email" id="contact_email" name="contact_email" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="contact_subject">Subject *</label>
+                        <select id="contact_subject" name="contact_subject" required>
+                            <option value="">Select Subject</option>
+                            <option value="General Inquiry">General Inquiry</option>
+                            <option value="Product Question">Product Question</option>
+                            <option value="Order Support">Order Support</option>
+                            <option value="Partnership">Partnership</option>
+                            <option value="Complaint">Complaint</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="contact_message">Message *</label>
+                        <textarea id="contact_message" name="contact_message" placeholder="How can we help you?" required></textarea>
+                    </div>
+
+                    <button type="submit" name="contact_submit" class="btn">
+                        <i class="fas fa-paper-plane"></i> Send Message
+                    </button>
+                </form>
+            </div>
+
+            <!-- Feedback Form -->
+            <div class="form-container">
+                <h3><i class="fas fa-star"></i> Share Your Feedback</h3>
+                <form method="POST">
+                    <div class="form-group">
+                        <label for="feedback_name">Your Name *</label>
+                        <input type="text" id="feedback_name" name="feedback_name" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="feedback_email">Email Address *</label>
+                        <input type="email" id="feedback_email" name="feedback_email" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="service_type">Service Type</label>
+                        <select id="service_type" name="service_type">
+                            <option value="Online Order">Online Order</option>
+                            <option value="In-Store Experience">In-Store Experience</option>
+                            <option value="Product Quality">Product Quality</option>
+                            <option value="Customer Service">Customer Service</option>
+                            <option value="Delivery Service">Delivery Service</option>
+                            <option value="Overall Experience">Overall Experience</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Rate Your Experience *</label>
+                        <div class="rating-group">
+                            <span class="rating-star" data-rating="1">★</span>
+                            <span class="rating-star" data-rating="2">★</span>
+                            <span class="rating-star" data-rating="3">★</span>
+                            <span class="rating-star" data-rating="4">★</span>
+                            <span class="rating-star" data-rating="5">★</span>
+                        </div>
+                        <input type="hidden" id="rating" name="rating" value="" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="feedback_message">Your Feedback *</label>
+                        <textarea id="feedback_message" name="feedback_message" placeholder="Tell us about your experience..." required></textarea>
+                    </div>
+
+                    <button type="submit" name="feedback_submit" class="btn">
+                        <i class="fas fa-heart"></i> Submit Feedback
+                    </button>
+                </form>
+            </div>
         </div>
     </div>
 
+    <?php include_once("footer.php"); ?>
+
     <script>
-        // Generate random stars
-        function createStars() {
-            const starsContainer = document.getElementById('stars');
-            const numberOfStars = 100;
+        // Rating system
+        const stars = document.querySelectorAll('.rating-star');
+        const ratingInput = document.getElementById('rating');
 
-            for (let i = 0; i < numberOfStars; i++) {
-                const star = document.createElement('div');
-                star.className = 'star';
-                star.style.left = Math.random() * 100 + '%';
-                star.style.top = Math.random() * 100 + '%';
-                star.style.animationDelay = Math.random() * 2 + 's';
-                star.style.animationDuration = (Math.random() * 3 + 1) + 's';
-                starsContainer.appendChild(star);
-            }
-        }
-
-        // Eye tracking functionality
-        function trackCursor(e) {
-            const leftEye = document.getElementById('leftEye');
-            const rightEye = document.getElementById('rightEye');
-            const leftPupil = document.getElementById('leftPupil');
-            const rightPupil = document.getElementById('rightPupil');
-            
-            // Get mouse position
-            const mouseX = e.clientX;
-            const mouseY = e.clientY;
-            
-            // Calculate eye movements for left eye
-            const leftEyeRect = leftEye.getBoundingClientRect();
-            const leftEyeCenterX = leftEyeRect.left + leftEyeRect.width / 2;
-            const leftEyeCenterY = leftEyeRect.top + leftEyeRect.height / 2;
-            
-            const leftAngle = Math.atan2(mouseY - leftEyeCenterY, mouseX - leftEyeCenterX);
-            const leftDistance = Math.min(30, Math.sqrt(Math.pow(mouseX - leftEyeCenterX, 2) + Math.pow(mouseY - leftEyeCenterY, 2)) / 8);
-            
-            const leftPupilX = leftDistance * Math.cos(leftAngle);
-            const leftPupilY = leftDistance * Math.sin(leftAngle);
-            
-            // Calculate eye movements for right eye
-            const rightEyeRect = rightEye.getBoundingClientRect();
-            const rightEyeCenterX = rightEyeRect.left + rightEyeRect.width / 2;
-            const rightEyeCenterY = rightEyeRect.top + rightEyeRect.height / 2;
-            
-            const rightAngle = Math.atan2(mouseY - rightEyeCenterY, mouseX - rightEyeCenterX);
-            const rightDistance = Math.min(30, Math.sqrt(Math.pow(mouseX - rightEyeCenterX, 2) + Math.pow(mouseY - rightEyeCenterY, 2)) / 8);
-            
-            const rightPupilX = rightDistance * Math.cos(rightAngle);
-            const rightPupilY = rightDistance * Math.sin(rightAngle);
-            
-            // Apply movements to pupils
-            leftPupil.style.transform = `translate(calc(-50% + ${leftPupilX}px), calc(-50% + ${leftPupilY}px))`;
-            rightPupil.style.transform = `translate(calc(-50% + ${rightPupilX}px), calc(-50% + ${rightPupilY}px))`;
-        }
-
-        // Handle home button click
-        function handleHomeClick(event) {
-            event.preventDefault();
-            
-            // Add a nice exit animation
-            document.body.style.transition = 'all 0.5s ease-out';
-            document.body.style.transform = 'scale(0.9)';
-            document.body.style.opacity = '0';
-            
-            setTimeout(() => {
-                window.location.href = '/';
-            }, 500);
-        }
-
-        // Add mouse interaction for floating shapes
-        document.addEventListener('mousemove', (e) => {
-            // Track cursor with eyes
-            trackCursor(e);
-            
-            // Move floating shapes
-            const shapes = document.querySelectorAll('.floating-shape');
-            const x = e.clientX / window.innerWidth;
-            const y = e.clientY / window.innerHeight;
-
-            shapes.forEach((shape, index) => {
-                const intensity = (index + 1) * 10;
-                const moveX = (x - 0.5) * intensity;
-                const moveY = (y - 0.5) * intensity;
+        stars.forEach(star => {
+            star.addEventListener('click', function() {
+                const rating = this.getAttribute('data-rating');
+                ratingInput.value = rating;
                 
-                shape.style.transform = `translate(${moveX}px, ${moveY}px)`;
+                // Update star display
+                stars.forEach((s, index) => {
+                    if (index < rating) {
+                        s.classList.add('active');
+                    } else {
+                        s.classList.remove('active');
+                    }
+                });
+            });
+
+            star.addEventListener('mouseover', function() {
+                const rating = this.getAttribute('data-rating');
+                
+                stars.forEach((s, index) => {
+                    if (index < rating) {
+                        s.style.color = '#FFD700';
+                    } else {
+                        s.style.color = '#ddd';
+                    }
+                });
             });
         });
 
-        // Add button hover effects
-        document.querySelectorAll('.btn').forEach(btn => {
-            btn.addEventListener('mouseenter', () => {
-                btn.style.transform = 'translateY(-3px) scale(1.05)';
-            });
-            
-            btn.addEventListener('mouseleave', () => {
-                btn.style.transform = 'translateY(0) scale(1)';
+        // Reset stars on mouse leave
+        document.querySelector('.rating-group').addEventListener('mouseleave', function() {
+            const currentRating = ratingInput.value;
+            stars.forEach((s, index) => {
+                if (index < currentRating) {
+                    s.style.color = '#FFD700';
+                } else {
+                    s.style.color = '#ddd';
+                }
             });
         });
 
-        // Blinking animation
-        function blinkEyes() {
-            const eyes = document.querySelectorAll('.eye');
-            eyes.forEach(eye => {
-                eye.style.transform = 'scaleY(0.1)';
-                setTimeout(() => {
-                    eye.style.transform = 'scaleY(1)';
-                }, 150);
+        // Auto-hide success/error messages
+        setTimeout(function() {
+            const messages = document.querySelectorAll('.success, .error');
+            messages.forEach(message => {
+                message.style.opacity = '0';
+                message.style.transition = 'opacity 0.5s ease';
+                setTimeout(() => message.remove(), 500);
             });
-        }
-
-        // Random blinking
-        setInterval(() => {
-            if (Math.random() > 0.7) {
-                blinkEyes();
-            }
-        }, 3000);
-
-        // Initialize
-        createStars();
-        
-        // Add initial eye position
-        document.addEventListener('DOMContentLoaded', () => {
-            const leftPupil = document.getElementById('leftPupil');
-            const rightPupil = document.getElementById('rightPupil');
-            leftPupil.style.transition = 'all 0.1s ease-out';
-            rightPupil.style.transition = 'all 0.1s ease-out';
-        });
+        }, 5000);
     </script>
 </body>
 </html>

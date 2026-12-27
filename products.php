@@ -27,19 +27,8 @@ $stmt->execute($params);
 $products = $stmt->fetchAll();
 
 // Get categories
-$stmt = $pdo->query("SELECT DISTINCT category FROM products ORDER BY category");
+$stmt = $pdo->query("SELECT DISTINCT category FROM products WHERE visible = 1 ORDER BY category");
 $categories = $stmt->fetchAll(PDO::FETCH_COLUMN);
-
-// Get user orders
-$stmt = $pdo->prepare("SELECT o.*, COUNT(oi.id) as item_count FROM orders o LEFT JOIN order_items oi ON o.id = oi.order_id WHERE o.user_id = ? GROUP BY o.id ORDER BY o.order_date DESC");
-$user_id = $_SESSION['user_id'] ?? null; // $stmt->execute([$_SESSION['user_id']]);
-$orders = $stmt->fetchAll();
-
-// Get cart count
-$stmt = $pdo->prepare("SELECT SUM(quantity) as total FROM cart WHERE user_id = ?");
-$user_id = $_SESSION['user_id'] ?? null;  // $stmt->execute([$_SESSION['user_id']]);
-$cart_count = $stmt->fetchColumn() ?: 0;
-
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -442,10 +431,15 @@ $cart_count = $stmt->fetchColumn() ?: 0;
             <?php foreach ($products as $product): ?>
             <div class="product-card">
                 <div class="product-image">
-                    <span class="product-category"><?php echo htmlspecialchars($product['category']); ?></span>
-                    <img src="images/<?php echo htmlspecialchars(basename($product['image_path'])); ?>"
-                        alt="<?php echo htmlspecialchars($product['name']); ?>"
-                        style="width: 100%; height: 100%; object-fit: cover;">
+                    <span class="product-category"><?php echo e($product['category']); ?></span>
+                    <?php $imgUrl = resolveImageUrl($product['image_path'] ?? ''); ?>
+                    <?php if ($imgUrl !== ''): ?>
+                        <img src="<?php echo e($imgUrl); ?>"
+                            alt="<?php echo e($product['name']); ?>"
+                            style="width: 100%; height: 100%; object-fit: cover;">
+                    <?php else: ?>
+                        <i class="fas fa-coffee"></i>
+                    <?php endif; ?>
                 </div>
 
 

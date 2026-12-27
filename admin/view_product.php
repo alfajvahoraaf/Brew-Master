@@ -1,35 +1,27 @@
 <?php
-// Database configuration
-$host = 'localhost';
-$dbname = 'coffee_shop';
-$username = 'root';
-$password = '';
+require_once __DIR__ . '/config.php';
+requireAdmin('login.php');
 
-try {
-    $pdo = new PDO("mysql:host=$host;dbname=$dbname", $username, $password);
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-} catch (PDOException $e) {
-    die("Connection failed: " . $e->getMessage());
+$product_id = (int)($_GET['id'] ?? 0);
+if ($product_id <= 0) {
+    die('Invalid product ID.');
 }
 
-// Get product by ID
-if (!isset($_GET['id'])) {
-    die("Product ID not provided!");
-}
-
-$stmt = $pdo->prepare("SELECT * FROM products WHERE id=?");
-$stmt->execute([$_GET['id']]);
-$product = $stmt->fetch(PDO::FETCH_ASSOC);
+$stmt = $pdo->prepare("SELECT * FROM products WHERE id = ?");
+$stmt->execute([$product_id]);
+$product = $stmt->fetch();
 
 if (!$product) {
-    die("Product not found!");
+    die('Product not found.');
 }
+
+$imgUrl = resolveImageUrl($product['image_path'] ?? '', '../');
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>View Product - <?php echo htmlspecialchars($product['name']); ?></title>
+    <title>View Product - <?php echo e($product['name']); ?></title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -90,15 +82,17 @@ if (!$product) {
 </head>
 <body>
     <div class="container">
-        <h1><?php echo htmlspecialchars($product['name']); ?></h1>
+        <h1><?php echo e($product['name']); ?></h1>
         <div class="product-details">
-            <img src="../images/<?php echo htmlspecialchars($product['image_path']); ?>" alt="<?php echo htmlspecialchars($product['name']); ?>">
+            <?php if ($imgUrl !== ''): ?>
+                <img src="<?php echo e($imgUrl); ?>" alt="<?php echo e($product['name']); ?>">
+            <?php endif; ?>
             <div class="info">
-                <p class="price">$<?php echo number_format($product['price'], 2); ?></p>
-                <p><strong>Category:</strong> <?php echo htmlspecialchars($product['category']); ?></p>
-                <p><strong>Stock:</strong> <?php echo htmlspecialchars($product['stock']); ?> units</p>
-                <p><strong>Description:</strong> <?php echo nl2br(htmlspecialchars($product['description'])); ?></p>
-                <a href="dashboard.php" class="btn">⬅ Back to Dashboard</a>
+                <p class="price">$<?php echo number_format((float)$product['price'], 2); ?></p>
+                <p><strong>Category:</strong> <?php echo e($product['category']); ?></p>
+                <p><strong>Stock:</strong> <?php echo (int)$product['stock']; ?> units</p>
+                <p><strong>Description:</strong> <?php echo nl2br(e($product['description'])); ?></p>
+                <a href="admin_dashboard.php?tab=products" class="btn">⬅ Back to Dashboard</a>
             </div>
         </div>
     </div>

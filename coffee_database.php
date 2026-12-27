@@ -21,7 +21,7 @@ CREATE TABLE products (
     description TEXT,
     price DECIMAL(10, 2) NOT NULL,
     category VARCHAR(100) NOT NULL,
-    image_url TEXT,
+    image_path TEXT,
     stock INT NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
@@ -73,7 +73,7 @@ CREATE TABLE bookings (
 
 -- Insert default admin user (password: admin123)
 INSERT INTO users (username, email, password, is_admin) VALUES 
-('admin', 'admin@coffee.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', TRUE);
+('admin', 'admin@coffee.com', '$2y$10$2QDSD5o.luaOrK.W4q2JbeIqUGi0qyXw/.Neexqvo8MQSoBG9Lh2i', TRUE);
 
 -- Sample data for coffee shop products
 -- Run these INSERT statements in your MySQL database after creating the products table
@@ -135,7 +135,7 @@ INSERT INTO products (name, description, price, category, image_path, stock, cre
 ('Coffee Scale Digital', 'Precision digital scale for perfect coffee-to-water ratios. Essential for serious coffee enthusiasts.', 49.99, 'Accessories', 'https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=400&h=300&fit=crop', 20, NOW());
 
 -- Additional seasonal and specialty items
-INSERT INTO products (name, description, price, category, image_url, stock, created_at) VALUES
+INSERT INTO products (name, description, price, category, image_path, stock, created_at) VALUES
 ('Holiday Blend', 'Limited edition holiday blend with cinnamon and nutmeg notes. Available only during the holiday season.', 19.99, 'Medium Roast', 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=400&h=300&fit=crop', 40, NOW()),
 
 ('Organic Fair Trade Blend', 'Certified organic and fair trade coffee blend. Supporting sustainable farming practices worldwide.', 21.50, 'Medium Roast', 'https://images.unsplash.com/photo-1497515114629-f71d768fd07c?w=400&h=300&fit=crop', 33, NOW()),

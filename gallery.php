@@ -287,29 +287,7 @@
     </style>
 </head>
 <body>
-    <nav class="navbar">
-        <div class="nav-container">
-            <a href="index.php" class="logo">
-                <i class="fas fa-coffee"></i> BrewMaster
-            </a>
-            <ul class="nav-links">
-                <li><a href="index.php">Home</a></li>
-                <li><a href="products.php">Products</a></li>
-                <li><a href="gallery.php">Gallery</a></li>
-                <?php if (isLoggedIn()): ?>
-                    <li><a href="dashboard.php">Dashboard</a></li>
-                    <li><a href="cart.php"><i class="fas fa-shopping-cart"></i> Cart</a></li>
-                    <?php if (isAdmin()): ?>
-                        <li><a href="admin.php">Admin</a></li>
-                    <?php endif; ?>
-                    <li><a href="logout.php">Logout</a></li>
-                <?php else: ?>
-                    <li><a href="login.php">Login</a></li>
-                    <li><a href="register.php">Register</a></li>
-                <?php endif; ?>
-            </ul>
-        </div>
-    </nav>
+<?php include_once __DIR__ . '/includes/navigation.php'; ?>
 
     <div class="container">
         <div class="page-header">
@@ -481,7 +459,7 @@
             </div>
         </div>
     </div>
-
+<?php include_once("footer.php"); ?>
     <script>
         function openModal(modalId) {
             document.getElementById(modalId).style.display = 'block';

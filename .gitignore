@@ -1,0 +1,19 @@
+# Local config & environment
+.env
+config.local.php
+
+# Uploaded user files
+uploads/*
+!uploads/.gitkeep
+
+# Logs & temp files
+*.log
+*.tmp
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp

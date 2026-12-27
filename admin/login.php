@@ -1,3 +1,13 @@
+<?php
+require_once __DIR__ . '/config.php';
+
+if (isLoggedIn() && isAdmin()) {
+    redirect('admin_dashboard.php');
+}
+
+$error = $_SESSION['login_error'] ?? '';
+unset($_SESSION['login_error']);
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -133,34 +143,33 @@
     </style>
 </head>
 <body>
-   
+    <a href="../index.php" class="back-home" title="Back to Store">
+        <i class="fas fa-arrow-left"></i>
+    </a>
 
     <div class="login-container">
         <div class="logo">
             <i class="fas fa-coffee"></i> BrewMaster
         </div>
-        
- <?php 
- $error = ''; 
- if ($error): ?>
-            <div class="error"><?php echo $error; ?></div>
+
+        <?php if ($error): ?>
+            <div class="error"><?php echo e($error); ?></div>
         <?php endif; ?>
-        
-        <form method="POST" name="login" id="login" action="logincheck.php" >
+
+        <form method="POST" name="login" id="login" action="logincheck.php">
+            <input type="hidden" name="csrf_token" value="<?php echo e(csrfToken()); ?>">
             <div class="form-group">
                 <label for="username">Username or Email</label>
-                <input type="text" id="username" name="username" value="Admin" required>
+                <input type="text" id="username" name="username" required>
             </div>
 
             <div class="form-group">
                 <label for="password">Password</label>
-                <input type="password" id="password" name="password" value="rishi123" required>
+                <input type="password" id="password" name="password" required>
             </div>
 
             <button type="submit" class="btn">Login</button>
         </form>
-
-       
     </div>
 </body>
 </html>

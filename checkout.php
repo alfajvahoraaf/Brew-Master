@@ -5,6 +5,11 @@ if (!isLoggedIn()) {
     redirect('login.php');
 }
 
+// Get user information for auto-filling
+$stmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
+$stmt->execute([$_SESSION['user_id']]);
+$user = $stmt->fetch();
+
 // Get cart items
 $stmt = $pdo->prepare("
     SELECT c.*, p.name, p.price, p.stock 
@@ -32,48 +37,48 @@ $success = '';
 $error = '';
 
 // Handle payment processing
-if ($_POST && isset($_POST['process_payment'])) {
-    // Validate stock availability
-    $stock_error = false;
-    foreach ($cart_items as $item) {
-        if ($item['quantity'] > $item['stock']) {
-            $stock_error = true;
-            break;
-        }
-    }
-    
-    if ($stock_error) {
-        $error = 'Some items in your cart are no longer available in the requested quantity.';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['process_payment'])) {
+    $first_name = trim((string)($_POST['first_name'] ?? ''));
+    $last_name = trim((string)($_POST['last_name'] ?? ''));
+    $email = trim((string)($_POST['email'] ?? ''));
+    $address = trim((string)($_POST['address'] ?? ''));
+    $city = trim((string)($_POST['city'] ?? ''));
+    $zip = trim((string)($_POST['zip'] ?? ''));
+
+    if ($first_name === '' || $last_name === '' || !validateEmail($email) || $address === '' || $city === '' || $zip === '') {
+        $error = 'Please fill in all required billing address fields with a valid email.';
     } else {
         try {
             $pdo->beginTransaction();
-            
+
             // Create order
             $stmt = $pdo->prepare("INSERT INTO orders (user_id, total_amount, status) VALUES (?, ?, 'completed')");
             $stmt->execute([$_SESSION['user_id'], $total]);
             $order_id = $pdo->lastInsertId();
-            
-            // Add order items and update stock
+
+            // Add order items and atomically decrement stock
             foreach ($cart_items as $item) {
-                // Add to order_items
+                $stmt = $pdo->prepare("UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?");
+                $stmt->execute([$item['quantity'], $item['product_id'], $item['quantity']]);
+                if ($stmt->rowCount() === 0) {
+                    throw new RuntimeException('Insufficient stock for ' . $item['name']);
+                }
+
                 $stmt = $pdo->prepare("INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)");
                 $stmt->execute([$order_id, $item['product_id'], $item['quantity'], $item['price']]);
-                
-                // Update product stock
-                $stmt = $pdo->prepare("UPDATE products SET stock = stock - ? WHERE id = ?");
-                $stmt->execute([$item['quantity'], $item['product_id']]);
             }
-            
+
             // Clear cart
             $stmt = $pdo->prepare("DELETE FROM cart WHERE user_id = ?");
             $stmt->execute([$_SESSION['user_id']]);
-            
+
             $pdo->commit();
             $success = 'Order placed successfully! Order ID: #' . $order_id;
-            
         } catch (Exception $e) {
-            $pdo->rollBack();
-            $error = 'Payment processing failed. Please try again.';
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $error = $e instanceof RuntimeException ? $e->getMessage() : 'Payment processing failed. Please try again.';
         }
     }
 }
@@ -360,24 +365,7 @@ if ($_POST && isset($_POST['process_payment'])) {
     </style>
 </head>
 <body>
-    <nav class="navbar">
-        <div class="nav-container">
-            <a href="index.php" class="logo">
-                <i class="fas fa-coffee"></i> BrewMaster
-            </a>
-            <ul class="nav-links">
-                <li><a href="index.php">Home</a></li>
-                <li><a href="products.php">Products</a></li>
-                <li><a href="gallery.php">Gallery</a></li>
-                <li><a href="dashboard.php">Dashboard</a></li>
-                <li><a href="cart.php"><i class="fas fa-shopping-cart"></i> Cart</a></li>
-                <?php if (isAdmin()): ?>
-                    <li><a href="admin.php">Admin</a></li>
-                <?php endif; ?>
-                <li><a href="logout.php">Logout</a></li>
-            </ul>
-        </div>
-    </nav>
+    <?php include_once __DIR__ . '/includes/navigation.php'; ?>
 
     <div class="container">
         <?php if ($success): ?>
@@ -406,28 +394,33 @@ if ($_POST && isset($_POST['process_payment'])) {
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="first_name">First Name</label>
-                                <input type="text" id="first_name" name="first_name" required>
+                                <input type="text" id="first_name" name="first_name" value="<?php echo htmlspecialchars($user['first_name'] ?? ''); ?>" required>
                             </div>
                             <div class="form-group">
                                 <label for="last_name">Last Name</label>
-                                <input type="text" id="last_name" name="last_name" required>
+                                <input type="text" id="last_name" name="last_name" value="<?php echo htmlspecialchars($user['last_name'] ?? ''); ?>" required>
                             </div>
                         </div>
 
                         <div class="form-group">
                             <label for="email">Email Address</label>
-                            <input type="email" id="email" name="email" required>
+                            <input type="email" id="email" name="email" value="<?php echo htmlspecialchars($user['email'] ?? ''); ?>" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="phone">Phone Number</label>
+                            <input type="tel" id="phone" name="phone" value="<?php echo htmlspecialchars($user['phone'] ?? ''); ?>">
                         </div>
 
                         <div class="form-group">
                             <label for="address">Street Address</label>
-                            <input type="text" id="address" name="address" required>
+                            <input type="text" id="address" name="address" value="<?php echo htmlspecialchars($user['address'] ?? ''); ?>" required>
                         </div>
 
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="city">City</label>
-                                <input type="text" id="city" name="city" required>
+                                <input type="text" id="city" name="city" value="<?php echo htmlspecialchars($user['city'] ?? ''); ?>" required>
                             </div>
                             <div class="form-group">
                                 <label for="zip">ZIP Code</label>
@@ -514,8 +507,7 @@ if ($_POST && isset($_POST['process_payment'])) {
 
                         <div class="summary-row">
                             <span>Shipping:</span>
-                            <span><?php echo $shipping == 0 ? 'FREE' : 
-              number_format($shipping, 2); ?></span>
+                            <span><?php echo $shipping == 0 ? 'FREE' : '$' . number_format($shipping, 2); ?></span>
                         </div>
 
                         <div class="summary-row">
@@ -532,6 +524,8 @@ if ($_POST && isset($_POST['process_payment'])) {
         </div>
         <?php endif; ?>
     </div>
+
+    <?php include_once __DIR__ . '/includes/footer.php'; ?>
 
     <script>
         function selectPayment(element) {

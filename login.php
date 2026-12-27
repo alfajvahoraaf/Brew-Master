@@ -1,32 +1,43 @@
 <?php
-include_once 'config.php';
+require_once __DIR__ . '/config.php';
 
-$error = ''; 
-
-if ($_POST) {
-    $username = sanitize($_POST['username']);
-    $password = $_POST['password'];
-    
-    $stmt = $pdo->prepare("SELECT * FROM users WHERE username = ? OR email = ?");
-    $stmt->execute([$username, $username]);
-    $user = $stmt->fetch();
-    
-    if ($user && password_verify($password, $user['password'])) {
-        $_SESSION['user_id'] = $user['id'];
-        $_SESSION['username'] = $user['username'];
-        $_SESSION['is_admin'] = $user['is_admin'];
-
-        // ✅ Redirect based on is_admin flag
-        if ($user['is_admin'] == 1) {
-            redirect('admin.php'); // You can change this path
-        } else {
-            redirect('dashboard.php');
-        }
-    } else {
-        $error = 'Invalid username or password';
-    }
+if (isLoggedIn()) {
+    redirect(isAdmin() ? 'admin/admin_dashboard.php' : 'dashboard.php');
 }
 
+$error = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username = trim((string)($_POST['username'] ?? ''));
+    $password = (string)($_POST['password'] ?? '');
+
+    if ($username === '' || $password === '') {
+        $error = 'Please enter both username/email and password.';
+    } else {
+        $stmt = $pdo->prepare("SELECT * FROM users WHERE username = ? OR email = ?");
+        $stmt->execute([$username, $username]);
+        $user = $stmt->fetch();
+
+        if ($user && password_verify($password, $user['password'])) {
+            if (isset($user['is_active']) && (int)$user['is_active'] !== 1) {
+                $error = 'Your account has been deactivated. Please contact support.';
+            } else {
+                session_regenerate_id(true);
+                $_SESSION['user_id'] = $user['id'];
+                $_SESSION['username'] = $user['username'];
+                $_SESSION['is_admin'] = (int)$user['is_admin'];
+
+                if ((int)$user['is_admin'] === 1) {
+                    redirect('admin/admin_dashboard.php');
+                } else {
+                    redirect('dashboard.php');
+                }
+            }
+        } else {
+            $error = 'Invalid username or password';
+        }
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -173,18 +184,18 @@ if ($_POST) {
         </div>
 
         <?php if ($error): ?>
-            <div class="error"><?php echo $error; ?></div>
+            <div class="error"><?php echo e($error); ?></div>
         <?php endif; ?>
 
         <form method="POST">
             <div class="form-group">
                 <label for="username">Username or Email</label>
-                <input type="text" id="username" name="username" value="Rishi" required>
+                <input type="text" id="username" name="username"  required>
             </div>
 
             <div class="form-group">
                 <label for="password">Password</label>
-                <input type="password" id="password" name="password" value="rishi123" required>
+                <input type="password" id="password" name="password"  required>
             </div>
 
             <button type="submit" class="btn">Login</button>
